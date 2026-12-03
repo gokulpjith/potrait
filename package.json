@@ -1,0 +1,12 @@
+{
+  "name": "art-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Art Studio: Image-to-Art Editor. Single-page browser photo-to-art converter using HTML, CSS, vanilla JavaScript and Canvas API.",
+  "scripts": {
+    "start": "node -e \"const h=require('http'),f=require('fs'),p=require('path'),r=p.resolve('.'),port=process.env.PORT||3000,m={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'application/javascript; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml'};h.createServer((q,s)=>{const u=decodeURIComponent((q.url||'/').split('?')[0]);const rel=u==='/'?'index.html':u.replace(/^\\/+/,'');const fp=p.resolve(r,rel);if(!(fp===r||fp.startsWith(r+p.sep))||!f.existsSync(fp)||f.statSync(fp).isDirectory()){s.writeHead(404);s.end('Not found');return;}s.writeHead(200,{'Content-Type':m[p.extname(fp)]||'application/octet-stream'});f.createReadStream(fp).pipe(s);}).listen(port,()=>console.log('Art Studio running at http://localhost:'+port));\"",
+    "dev": "npm start",
+    "build": "node --check scripts/utils/canvas-helpers.js && node --check scripts/filters/art-styles.js && node --check scripts/filters/index.js && node --check scripts/ui/effects.js && node --check scripts/app.js && node -e \"console.log('Art Studio static assets verified (no build step required).')\"",
+    "test": "node --check scripts/utils/canvas-helpers.js && node --check scripts/filters/art-styles.js && node --check scripts/filters/index.js && node --check scripts/ui/effects.js && node --check scripts/app.js"
+  }
+}

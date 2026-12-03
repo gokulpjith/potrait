@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Art Studio — Turn photographs into expressive artwork entirely in your browser.">
+  <title>Art Studio — Atelier Image-to-Art Editor</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%2316120f'/%3E%3Ccircle cx='32' cy='32' r='19' fill='none' stroke='%23c86d42' stroke-width='4.5' stroke-dasharray='88 26'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23efe4d2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles/main.css">
+  <script src="scripts/utils/canvas-helpers.js" defer></script>
+  <script src="scripts/filters/art-styles.js" defer></script>
+  <script src="scripts/filters/index.js" defer></script>
+  <script src="scripts/ui/effects.js" defer></script>
+  <script src="scripts/app.js" defer></script>
+</head>
+<body>
+  <!-- Shared SVG Filters: Organic Paper Grain & Liquid Pigment Turbulence -->
+  <svg class="svg-defs" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="pigment-ripple" x="-20%" y="-20%" width="140%" height="140%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.022 0.03" numOctaves="3" seed="7" result="noise">
+          <animate attributeName="baseFrequency" dur="9s" values="0.022 0.03;0.032 0.018;0.022 0.03" repeatCount="indefinite"/>
+        </feTurbulence>
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="9" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+
+      <filter id="gooey-pigment">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur"/>
+        <feColorMatrix in="blur" mode="matrix" values="
+          1 0 0 0 0
+          0 1 0 0 0
+          0 0 1 0 0
+          0 0 0 22 -9" result="goo"/>
+        <feBlend in="SourceGraphic" in2="goo"/>
+      </filter>
+
+      <filter id="atelier-grain">
+        <feTurbulence type="fractalNoise" baseFrequency="0.78" numOctaves="2" stitchTiles="stitch"/>
+        <feColorMatrix type="saturate" values="0"/>
+      </filter>
+    </defs>
+  </svg>
+
+  <!-- Tactile Ambient Layers -->
+  <div class="paper-grain" aria-hidden="true"></div>
+  <div class="ambient-aura" aria-hidden="true"></div>
+  <canvas id="ambient-motes" class="ambient-motes" aria-hidden="true"></canvas>
+
+  <!-- Artistic Opening Screen (Atelier Ink & Pigment Curtain) -->
+  <div id="studio-loader" class="studio-loader" role="status" aria-label="Loading Art Studio">
+    <div class="studio-loader__halo" aria-hidden="true"></div>
+    <div class="studio-loader__emblem" aria-hidden="true">
+      <svg class="studio-loader__svg" viewBox="0 0 180 180">
+        <g filter="url(#pigment-ripple)">
+          <circle class="loader-ring loader-ring--outer" cx="90" cy="90" r="74"/>
+          <circle class="loader-ring loader-ring--inner" cx="90" cy="90" r="54"/>
+        </g>
+        <path class="loader-brush" d="M36 96 C58 46, 122 46, 144 96 C122 134, 58 134, 36 96 Z"/>
+        <circle class="loader-core" cx="90" cy="90" r="10"/>
+      </svg>
+    </div>
+    <div class="studio-loader__copy">
+      <span class="studio-loader__eyebrow">Atelier Edition</span>
+      <span class="studio-loader__title">Art Studio</span>
+      <span class="studio-loader__sub">Preparing warm pigments &amp; canvas</span>
+    </div>
+    <div class="studio-loader__bar" aria-hidden="true">
+      <span class="studio-loader__fill"></span>
+    </div>
+  </div>
+
+  <main class="studio">
+    <header class="studio__header">
+      <div class="studio__brand">
+        <span class="studio__kicker">Browser Atelier • Client-Side Canvas</span>
+        <h1>Art Studio</h1>
+        <p class="studio__subtitle">Upload a photo and turn it into expressive art. Your image stays on your device.</p>
+      </div>
+      <button id="btn-gyro-enable" type="button" class="btn btn--ghost btn--gyro" hidden>
+        Enable Tilt Motion
+      </button>
+    </header>
+
+    <!-- Upload Gyro Card -->
+    <label id="drop-zone" class="drop-zone gyro-card" for="file-input" data-gyro data-gyro-max="6">
+      <span class="gyro-card__sheen" aria-hidden="true"></span>
+      <span class="drop-zone__seal" aria-hidden="true">
+        <svg class="drop-zone__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0-4 4m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+        </svg>
+      </span>
+      <span class="drop-zone__copy">
+        <span class="drop-zone__title">Click to choose or drag a photo here</span>
+        <span class="drop-zone__hint">Supports JPG, PNG, WebP, GIF — processed locally with zero upload</span>
+      </span>
+      <input id="file-input" class="drop-zone__input" type="file" accept="image/*">
+    </label>
+
+    <p id="status-msg" class="status-msg" role="status" aria-live="polite"></p>
+
+    <section id="editor-workspace" class="workspace" aria-label="Image editor" hidden>
+      <div class="workspace__sidebar">
+        <section class="panel panel--styles" aria-labelledby="styles-heading">
+          <div class="panel__top">
+            <h2 id="styles-heading" class="panel__heading">World Art Styles <span id="style-count" class="panel__count">(42)</span></h2>
+            <span class="panel__badge" id="active-style-badge">Color Dodge</span>
+          </div>
+
+          <div class="style-search-wrap">
+            <svg class="style-search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+              <circle cx="9" cy="9" r="5.5"/>
+              <path stroke-linecap="round" d="M13.5 13.5L17 17"/>
+            </svg>
+            <input
+              id="style-search"
+              class="style-search-input"
+              type="search"
+              placeholder="Search 42 styles (e.g. Ukiyo-e, Oil, Manga)…"
+              aria-label="Search art styles"
+              autocomplete="off"
+            >
+            <button id="btn-clear-search" type="button" class="style-search-clear" aria-label="Clear search" hidden>×</button>
+          </div>
+
+          <div id="category-tabs" class="category-tabs" role="tablist" aria-label="Filter by art tradition"></div>
+
+          <div id="style-list" class="style-grid" role="group" aria-label="Artistic styles"></div>
+
+          <div id="style-empty" class="style-empty" hidden>
+            <p id="style-empty-msg" class="style-empty__msg">No matching art styles found.</p>
+            <button id="btn-reset-filter" type="button" class="btn btn--ghost" data-glow>Show all styles</button>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="adjustments-heading">
+          <div class="panel__top">
+            <h2 id="adjustments-heading" class="panel__heading">Studio Tuning</h2>
+            <div class="panel__actions">
+              <button id="btn-rotate" type="button" class="btn btn--secondary" data-glow>Rotate 90°</button>
+              <button id="btn-reset" type="button" class="btn btn--ghost" data-glow>Reset</button>
+            </div>
+          </div>
+
+          <div class="sliders">
+            <label class="slider-field" for="input-brightness">
+              <span class="slider-field__label">
+                <span>Brightness</span>
+                <output id="val-brightness" class="slider-field__value" for="input-brightness">100%</output>
+              </span>
+              <input id="input-brightness" type="range" min="50" max="150" value="100">
+            </label>
+
+            <label class="slider-field" for="input-contrast">
+              <span class="slider-field__label">
+                <span>Contrast</span>
+                <output id="val-contrast" class="slider-field__value" for="input-contrast">100%</output>
+              </span>
+              <input id="input-contrast" type="range" min="50" max="150" value="100">
+            </label>
+
+            <label class="slider-field" for="input-strength">
+              <span class="slider-field__label">
+                <span>Effect Strength</span>
+                <output id="val-strength" class="slider-field__value" for="input-strength">100%</output>
+              </span>
+              <input id="input-strength" type="range" min="0" max="100" value="100">
+            </label>
+          </div>
+        </section>
+
+        <section class="panel panel--export" aria-label="Compare and export">
+          <div class="export-actions">
+            <button id="btn-compare" type="button" class="btn btn--secondary" data-glow>Hold to see original</button>
+            <a id="btn-download" class="btn btn--primary" download="art.png" href="#" data-glow>Download PNG</a>
+          </div>
+          <p class="export-hint">If download doesn't start, right-click or long-press the artwork to save it.</p>
+        </section>
+      </div>
+
+      <div class="workspace__canvas-pane">
+        <div class="artwork-frame gyro-card" data-gyro data-gyro-max="3.5">
+          <span class="gyro-card__sheen" aria-hidden="true"></span>
+          <span id="compare-pill" class="compare-pill" hidden>Original</span>
+
+          <!-- Liquid Pigment Processing Effect -->
+          <div id="paint-overlay" class="paint-overlay" aria-hidden="true" hidden>
+            <div class="paint-overlay__orb">
+              <span class="paint-blob paint-blob--a"></span>
+              <span class="paint-blob paint-blob--b"></span>
+              <span class="paint-blob paint-blob--c"></span>
+            </div>
+            <span class="paint-overlay__label">Applying pigment…</span>
+          </div>
+
+          <img id="preview-img" class="artwork-img" alt="Your artwork">
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
