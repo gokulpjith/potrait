@@ -10,3 +10,6 @@ desktop.ini
 *.swp
 .vscode/
 .idea/
+
+# Vercel
+.vercel/
